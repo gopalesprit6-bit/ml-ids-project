@@ -1,0 +1,315 @@
+{
+  "explained_model": "XGBoost",
+  "examples": [
+    {
+      "actual": "DDoS",
+      "predicted": "DDoS",
+      "top_reasons": [
+        {
+          "feature": "min_seg_size_forward",
+          "value": 20.0,
+          "shap": 2.353846549987793
+        },
+        {
+          "feature": "act_data_pkt_fwd",
+          "value": 2.0,
+          "shap": 0.762626588344574
+        },
+        {
+          "feature": "Init_Win_bytes_backward",
+          "value": 229.0,
+          "shap": 0.7590444087982178
+        },
+        {
+          "feature": "Flow Duration",
+          "value": 1020427.0,
+          "shap": 0.658262312412262
+        },
+        {
+          "feature": "Total Length of Bwd Packets",
+          "value": 11607.0,
+          "shap": 0.6434758305549622
+        }
+      ]
+    },
+    {
+      "actual": "DoS",
+      "predicted": "DoS",
+      "top_reasons": [
+        {
+          "feature": "Init_Win_bytes_backward",
+          "value": 235.0,
+          "shap": 1.5893462896347046
+        },
+        {
+          "feature": "Idle Min",
+          "value": 99300000.0,
+          "shap": 1.311371922492981
+        },
+        {
+          "feature": "Idle Max",
+          "value": 99300000.0,
+          "shap": 1.002814531326294
+        },
+        {
+          "feature": "Init_Win_bytes_forward",
+          "value": 274.0,
+          "shap": 0.8851268887519836
+        },
+        {
+          "feature": "Fwd Packet Length Max",
+          "value": 317.0,
+          "shap": 0.6056301593780518
+        }
+      ]
+    },
+    {
+      "actual": "PortScan",
+      "predicted": "PortScan",
+      "top_reasons": [
+        {
+          "feature": "Destination Port",
+          "value": 765.0,
+          "shap": 0.9460980892181396
+        },
+        {
+          "feature": "Total Length of Fwd Packets",
+          "value": 2.0,
+          "shap": 0.8851415514945984
+        },
+        {
+          "feature": "Flow Duration",
+          "value": 32.0,
+          "shap": 0.794816255569458
+        },
+        {
+          "feature": "Bwd Packets/s",
+          "value": 31250.0,
+          "shap": 0.5834242701530457
+        },
+        {
+          "feature": "Packet Length Mean",
+          "value": 3.3333332538604736,
+          "shap": 0.5466153621673584
+        }
+      ]
+    },
+    {
+      "actual": "DoS",
+      "predicted": "DoS",
+      "top_reasons": [
+        {
+          "feature": "Init_Win_bytes_backward",
+          "value": 235.0,
+          "shap": 1.5456316471099854
+        },
+        {
+          "feature": "Init_Win_bytes_forward",
+          "value": 0.0,
+          "shap": 1.3453986644744873
+        },
+        {
+          "feature": "Idle Min",
+          "value": 99500000.0,
+          "shap": 1.27424955368042
+        },
+        {
+          "feature": "Idle Max",
+          "value": 99500000.0,
+          "shap": 0.8934374451637268
+        },
+        {
+          "feature": "min_seg_size_forward",
+          "value": 20.0,
+          "shap": -0.6818925142288208
+        }
+      ]
+    },
+    {
+      "actual": "DoS",
+      "predicted": "DoS",
+      "top_reasons": [
+        {
+          "feature": "Init_Win_bytes_backward",
+          "value": 235.0,
+          "shap": 1.5874086618423462
+        },
+        {
+          "feature": "Idle Min",
+          "value": 98100000.0,
+          "shap": 1.3133106231689453
+        },
+        {
+          "feature": "Idle Max",
+          "value": 98100000.0,
+          "shap": 0.9942566156387329
+        },
+        {
+          "feature": "Init_Win_bytes_forward",
+          "value": 274.0,
+          "shap": 0.8838859796524048
+        },
+        {
+          "feature": "Flow IAT Min",
+          "value": 1.0,
+          "shap": 0.575424075126648
+        }
+      ]
+    },
+    {
+      "actual": "PortScan",
+      "predicted": "PortScan",
+      "top_reasons": [
+        {
+          "feature": "Flow Duration",
+          "value": 40.0,
+          "shap": 1.0977883338928223
+        },
+        {
+          "feature": "Total Length of Fwd Packets",
+          "value": 2.0,
+          "shap": 0.8874279856681824
+        },
+        {
+          "feature": "Flow Bytes/s",
+          "value": 200000.0,
+          "shap": 0.8626468777656555
+        },
+        {
+          "feature": "Destination Port",
+          "value": 465.0,
+          "shap": 0.7639784812927246
+        },
+        {
+          "feature": "Bwd Packets/s",
+          "value": 25000.0,
+          "shap": 0.641853928565979
+        }
+      ]
+    },
+    {
+      "actual": "DDoS",
+      "predicted": "DDoS",
+      "top_reasons": [
+        {
+          "feature": "min_seg_size_forward",
+          "value": 20.0,
+          "shap": 2.3723771572113037
+        },
+        {
+          "feature": "act_data_pkt_fwd",
+          "value": 4.0,
+          "shap": 1.2041971683502197
+        },
+        {
+          "feature": "Init_Win_bytes_forward",
+          "value": 256.0,
+          "shap": 0.5341240763664246
+        },
+        {
+          "feature": "Fwd Packet Length Mean",
+          "value": 6.0,
+          "shap": 0.5166123509407043
+        },
+        {
+          "feature": "Fwd Packet Length Max",
+          "value": 6.0,
+          "shap": 0.4053303897380829
+        }
+      ]
+    },
+    {
+      "actual": "DDoS",
+      "predicted": "DDoS",
+      "top_reasons": [
+        {
+          "feature": "min_seg_size_forward",
+          "value": 20.0,
+          "shap": 2.3614249229431152
+        },
+        {
+          "feature": "act_data_pkt_fwd",
+          "value": 2.0,
+          "shap": 0.7557244896888733
+        },
+        {
+          "feature": "ACK Flag Count",
+          "value": 0.0,
+          "shap": -0.7021694183349609
+        },
+        {
+          "feature": "Init_Win_bytes_backward",
+          "value": 229.0,
+          "shap": 0.6975966095924377
+        },
+        {
+          "feature": "Flow Duration",
+          "value": 1776368.0,
+          "shap": 0.6633355021476746
+        }
+      ]
+    },
+    {
+      "actual": "DoS",
+      "predicted": "DoS",
+      "top_reasons": [
+        {
+          "feature": "Init_Win_bytes_forward",
+          "value": 274.0,
+          "shap": 1.2388731241226196
+        },
+        {
+          "feature": "Destination Port",
+          "value": 80.0,
+          "shap": 1.0277868509292603
+        },
+        {
+          "feature": "Flow IAT Min",
+          "value": 1.0,
+          "shap": 1.0260093212127686
+        },
+        {
+          "feature": "min_seg_size_forward",
+          "value": 20.0,
+          "shap": -0.9887849688529968
+        },
+        {
+          "feature": "Average Packet Size",
+          "value": 1.5,
+          "shap": 0.9229583144187927
+        }
+      ]
+    },
+    {
+      "actual": "DoS",
+      "predicted": "DoS",
+      "top_reasons": [
+        {
+          "feature": "Init_Win_bytes_backward",
+          "value": 235.0,
+          "shap": 1.5886276960372925
+        },
+        {
+          "feature": "Idle Min",
+          "value": 98300000.0,
+          "shap": 1.3132963180541992
+        },
+        {
+          "feature": "Idle Max",
+          "value": 98300000.0,
+          "shap": 0.9942536354064941
+        },
+        {
+          "feature": "Init_Win_bytes_forward",
+          "value": 274.0,
+          "shap": 0.8852267861366272
+        },
+        {
+          "feature": "Flow IAT Min",
+          "value": 0.0,
+          "shap": 0.5909695029258728
+        }
+      ]
+    }
+  ]
+}

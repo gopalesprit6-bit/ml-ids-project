@@ -1,0 +1,160 @@
+{
+  "lightweight": [
+    {
+      "features": 70,
+      "accuracy": 0.9975520974074487,
+      "macro_precision": 0.9158699554380181,
+      "macro_recall": 0.9036213519153354,
+      "macro_f1": 0.9092006106031371,
+      "flows_per_second": 26451.156085143164
+    },
+    {
+      "features": 30,
+      "accuracy": 0.991106483762776,
+      "macro_precision": 0.9588723215020993,
+      "macro_recall": 0.8228728308395192,
+      "macro_f1": 0.8325876494093497,
+      "flows_per_second": 32535.703932169432
+    },
+    {
+      "features": 20,
+      "accuracy": 0.9890639156904198,
+      "macro_precision": 0.9582066895875547,
+      "macro_recall": 0.8212597498602349,
+      "macro_f1": 0.8313766945973435,
+      "flows_per_second": 35706.45843400406
+    },
+    {
+      "features": 15,
+      "accuracy": 0.9873233615742875,
+      "macro_precision": 0.9573584055185242,
+      "macro_recall": 0.8200822498602348,
+      "macro_f1": 0.8303278885959908,
+      "flows_per_second": 32894.333784291695
+    },
+    {
+      "features": 10,
+      "accuracy": 0.9833335982578564,
+      "macro_precision": 0.953208373918857,
+      "macro_recall": 0.7893384677779104,
+      "macro_f1": 0.8214594679735643,
+      "flows_per_second": 31795.849971907606
+    }
+  ],
+  "top15_features": [
+    "Bwd Packet Length Min",
+    "act_data_pkt_fwd",
+    "Total Length of Fwd Packets",
+    "Fwd Packet Length Min",
+    "Subflow Fwd Packets",
+    "Subflow Fwd Bytes",
+    "Fwd Packet Length Mean",
+    "Bwd Packet Length Std",
+    "Average Packet Size",
+    "Avg Fwd Segment Size",
+    "Packet Length Mean",
+    "Fwd Packet Length Std",
+    "Fwd Packet Length Max",
+    "Init_Win_bytes_backward",
+    "Active Std"
+  ],
+  "unseen_attack": [
+    {
+      "held_out_family": "Bot",
+      "test_flows": 487,
+      "flagged_as_attack_rate": 0.0,
+      "predicted_as": {
+        "BENIGN": 487,
+        "Bot": 0,
+        "Brute Force": 0,
+        "DDoS": 0,
+        "DoS": 0,
+        "Other Attack": 0,
+        "PortScan": 0,
+        "Web Attack": 0
+      },
+      "benign_still_benign_rate": 0.99912
+    },
+    {
+      "held_out_family": "PortScan",
+      "test_flows": 20000,
+      "flagged_as_attack_rate": 0.005,
+      "predicted_as": {
+        "BENIGN": 19900,
+        "Bot": 0,
+        "Brute Force": 70,
+        "DDoS": 0,
+        "DoS": 30,
+        "Other Attack": 0,
+        "PortScan": 0,
+        "Web Attack": 0
+      },
+      "benign_still_benign_rate": 0.999152
+    }
+  ],
+  "shap": {
+    "explained_model": "XGBoost",
+    "top_features": [
+      {
+        "feature": "Destination Port",
+        "mean_abs_shap": 1.8056503534317017
+      },
+      {
+        "feature": "min_seg_size_forward",
+        "mean_abs_shap": 0.7442643642425537
+      },
+      {
+        "feature": "Init_Win_bytes_forward",
+        "mean_abs_shap": 0.6718271970748901
+      },
+      {
+        "feature": "Init_Win_bytes_backward",
+        "mean_abs_shap": 0.6201140880584717
+      },
+      {
+        "feature": "Flow IAT Min",
+        "mean_abs_shap": 0.531270444393158
+      },
+      {
+        "feature": "Flow Duration",
+        "mean_abs_shap": 0.3653569221496582
+      },
+      {
+        "feature": "Bwd Packets/s",
+        "mean_abs_shap": 0.30066975951194763
+      },
+      {
+        "feature": "Total Length of Fwd Packets",
+        "mean_abs_shap": 0.27866441011428833
+      },
+      {
+        "feature": "Flow Bytes/s",
+        "mean_abs_shap": 0.23869937658309937
+      },
+      {
+        "feature": "Bwd Packet Length Min",
+        "mean_abs_shap": 0.23139959573745728
+      },
+      {
+        "feature": "Fwd IAT Min",
+        "mean_abs_shap": 0.22785262763500214
+      },
+      {
+        "feature": "Packet Length Mean",
+        "mean_abs_shap": 0.22183018922805786
+      },
+      {
+        "feature": "Fwd Packet Length Max",
+        "mean_abs_shap": 0.20684446394443512
+      },
+      {
+        "feature": "Bwd Packet Length Mean",
+        "mean_abs_shap": 0.1869727224111557
+      },
+      {
+        "feature": "Flow IAT Mean",
+        "mean_abs_shap": 0.18082240223884583
+      }
+    ]
+  }
+}

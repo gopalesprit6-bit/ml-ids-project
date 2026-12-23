@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+data/raw/*.zip
+data/raw/MachineLearningCVE/
+results/split.npz
+*.pyc
+models/random_forest.joblib
+models/decision_tree.joblib
+models/logistic_regression.joblib
+models/xgboost.joblib
+results/*.log
+results/lightweight_partial.json
