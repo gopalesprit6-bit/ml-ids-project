@@ -34,3 +34,27 @@ def test_results_files_exist():
     for name in ("model_comparison.csv", "results.json",
                  "lightweight.csv", "experiments.json"):
         assert os.path.exists(os.path.join(root, name)), name
+
+
+def test_anomaly_guard_exists_and_flags():
+    import pandas as pd
+    from predict import classify, load_guard
+
+    guard = load_guard()
+    assert guard is not None
+    demo = pd.read_csv(os.path.join(
+        os.path.dirname(__file__), "..", "results", "demo_flows.csv"))
+    result = classify(demo.head(50))
+    assert "suspicious" in result.columns
+    assert "stage" in result.columns
+    # Every suspicious flow must also be an alert with a reason.
+    suspicious = result[result["suspicious"]]
+    assert suspicious["alert"].all()
+    assert (suspicious["reasons"] != "").all()
+
+
+def test_anomaly_results_exist():
+    root = os.path.join(os.path.dirname(__file__), "..", "results")
+    for name in ("anomaly.json", "anomaly_comparison.csv",
+                 "two_stage_unseen.csv"):
+        assert os.path.exists(os.path.join(root, name)), name

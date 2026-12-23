@@ -11,16 +11,18 @@
 ## Asal results (jhooth bilkul nahi)
 - XGBoost: 99.76% accuracy, attack recall 99.95%, jhootha alarm sirf 0.14%.
 - Halka model: 15 features par bhi accuracy 98.73% bachi.
-- Unseen attack: ye sabse imaandaar baat hai - jo attack family training
-  se chhupayi, model use lagbhag pakad hi nahi paya (Bot 0%, PortScan
-  0.5%). Ye kamzori paper me saaf likhi hai. Faculty ko ye imaandaari
-  pasand aayegi, aur viva me tum garv se bol sakte ho ki tumne ye naapa.
+- Unseen attack: classifier akela naya attack lagbhag pakad hi nahi paya
+  (Bot 0%, PortScan 0.5%). Isiliye dusra chaukidaar lagaya hai - anomaly
+  guard, jo sirf normal traffic seekhta hai. Dono milkar Bot 2.1% aur
+  PortScan 1.5% pakadte hain, jhootha alarm 0.14% se badh kar 1.04% ho
+  gaya. Sach ye hai ki guard madad karta hai, jaadu nahi - Bot traffic
+  normal jaisa hi dikhta hai. Ye sab paper me saaf likha hai.
 
 ## Demo kaise dikhana hai
 1. VS Code me project folder kholo.
 2. Terminal me: `.venv\Scripts\streamlit run app.py`
 3. Browser me dashboard khulega - "Replay my held-out test flows" chuno,
-   alerts aur unki wajah (SHAP reasons) dikhenge.
+   stage 1 ke known-attack alerts, stage 2 ke suspicious (possible unseen) alerts aur unki wajah dikhenge.
 
 ## PC par setup
 - `setup_pc.ps1` ek baar chalana hai - Python, Git, VS Code check karke

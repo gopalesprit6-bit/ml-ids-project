@@ -1,0 +1,4 @@
+detector,train_seconds,benign_test_false_alarm_rate,Bot_flagged_rate,PortScan_flagged_rate
+Isolation Forest,7.506845486999737,0.009648,0.01642710472279261,0.0036
+One-Class SVM,3.0847985890004566,0.009168,0.02053388090349076,0.01065
+Local Outlier Factor,10.980309180999939,0.01,0.0,0.00095

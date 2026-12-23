@@ -20,9 +20,13 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 st.set_page_config(page_title="My ML Intrusion Detection System", layout="wide")
 st.title("ML-Based Network Intrusion Detection System")
 st.write(
-    "I built this system to learn attack patterns from network flows "
-    "instead of matching fixed signatures. Every alert below shows the "
-    "features that pushed my model to raise it (SHAP reasons)."
+    "I built this system with two guards. My XGBoost classifier names "
+    "known attack families and explains each alert with SHAP reasons. "
+    "My anomaly guard learned only normal traffic, so a flow that looks "
+    "abnormal is flagged as suspicious - a possible unseen attack - "
+    "even when the classifier calls it benign. I added the second "
+    "guard after my unseen-attack test showed the classifier alone "
+    "misses new attacks."
 )
 
 bundle = load_bundle()
@@ -30,6 +34,7 @@ st.sidebar.header("My model")
 st.sidebar.write(f"**Winning model:** {bundle['model_name']}")
 st.sidebar.write(f"**Features used:** {len(bundle['features'])}")
 st.sidebar.write("**Classes:** " + ", ".join(bundle["classes"]))
+st.sidebar.write("**Stage 2:** anomaly guard (benign-only training)")
 
 source = st.radio(
     "Flows to check",
@@ -55,11 +60,19 @@ if frame is not None:
     if "Actual" in sample.columns:
         result["actual"] = sample["Actual"].values
     alerts = result[result["alert"]]
-    col1, col2, col3 = st.columns(3)
+    suspicious = result[result["suspicious"]]
+    col1, col2, col3, col4 = st.columns(4)
     col1.metric("Flows checked", len(result))
-    col2.metric("Alerts raised", len(alerts))
-    col3.metric("Benign", len(result) - len(alerts))
-    st.subheader("Alerts with reasons")
+    col2.metric("Known-attack alerts (stage 1)",
+                int((result["stage"].str.startswith("1")).sum()))
+    col3.metric("Suspicious, possible unseen (stage 2)", len(suspicious))
+    col4.metric("Benign", len(result) - len(alerts))
+    st.subheader("Suspicious flows - possible unseen attacks (stage 2)")
+    if len(suspicious):
+        st.dataframe(suspicious, use_container_width=True)
+    else:
+        st.success("No suspicious flows in this batch.")
+    st.subheader("All alerts with reasons")
     if len(alerts):
         st.dataframe(alerts, use_container_width=True)
     else:

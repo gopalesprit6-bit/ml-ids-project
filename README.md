@@ -15,7 +15,9 @@ labelled network flows and checked four things that matter to me:
 
 1. **Which model actually works best** when I compare four of them fairly?
 2. **Can my model catch an attack type it has never seen?** I hid one
-   whole attack family during training and tested on it.
+   whole attack family during training and tested on it. When the
+   classifier failed that test, I added a second guard - an anomaly
+   detector trained only on normal traffic - and measured it again.
 3. **Can every alert explain itself?** I used SHAP so each alert carries
    the features that pushed my model to raise it.
 4. **How light can the model get?** I measured quality and speed as I
@@ -46,18 +48,33 @@ about macro F1 and attack recall more than plain accuracy, because a
 guard who sleeps through attacks but is right about normal traffic still
 looks "accurate" on paper.
 
-**Unseen attacks - my most honest result.** When I hid the whole Bot
-family from training, my model flagged
-0.0% of the held-out Bot flows
-as attacks - it called every one of them benign. When I hid PortScan, it
-flagged only 0.5% of
-PortScan flows. So my closed-set classifier, which must choose one of the
-classes it was trained on, does **not** generalise to a completely new
-attack family; the new traffic looks closer to benign than to any known
-attack. I report this plainly because it is the most useful thing I
-learned: catching truly new attacks needs an open-set or anomaly layer on
-top, which I discuss in my paper as the next step. Hiding this result
-would have made my project look better and taught me nothing.
+**Unseen attacks - my most honest result, and my remedy.** When I hid
+the whole Bot family from training, my classifier flagged 0.0% of the
+held-out Bot flows as attacks - it called every one of them benign.
+When I hid PortScan, it flagged only 0.5%. A closed-set classifier must
+choose one of its trained classes, and a new attack often looks closer
+to benign than to any known attack.
+
+So I added a second guard that asks a different question: does this
+flow look like normal traffic at all? I compared Isolation Forest,
+One-Class SVM and Local Outlier Factor, each trained **only on benign
+flows**, with the alert threshold set on held-out benign traffic to
+allow roughly 1% false alarms. I never tuned the threshold on the
+attacks. One-Class SVM did best of the three. With both guards together,
+held-out Bot detection rose from 0.0% to **2.1%** and held-out PortScan
+from 0.5% to **1.5%**, while my benign false-alarm rate rose from 0.14%
+to **1.04%** and known-attack recall stayed at 99.95%.
+
+I will not dress that up: my anomaly guard helps, but it does not solve
+unseen attacks on this dataset. Bot traffic in CICIDS2017 looks very
+much like normal traffic flow by flow, so at a 1% false-alarm budget
+most of it still passes. Loosening the budget catches more PortScan
+(9.5% at a 10% budget) but floods the analyst with false alarms; the
+full trade-off is in `results/anomaly_tradeoff.csv`. The honest lesson
+of my project is that per-flow features alone are not enough for truly
+new attacks - behaviour over time (many flows from one host) is where
+I would look next. Hiding any of this would have made my project look
+better and taught me nothing.
 
 **Lightweight model.** With all 70 features my macro F1
 was 0.9092. With only 15 features it was
@@ -90,6 +107,7 @@ pip install -r requirements.txt
 python src/download_data.py    # fetches CICIDS2017, verifies checksum
 python src/train.py            # trains and compares my four models
 python src/experiments.py      # lightweight, unseen-attack, SHAP
+python src/anomaly.py          # my anomaly guard + two-stage test
 streamlit run app.py           # my dashboard
 python -m pytest tests/ -q     # my tests
 ```
@@ -105,7 +123,8 @@ src/data.py             loading, cleaning, family grouping
 src/download_data.py    dataset download with checksum verification
 src/train.py            training and fair comparison of four models
 src/experiments.py      lightweight, unseen-attack and SHAP experiments
-src/predict.py          classify flows and explain alerts
+src/anomaly.py          my benign-only anomaly guard (stage 2)
+src/predict.py          two-stage classify + explain alerts
 models/                 my trained models
 results/                tables, plots and measured results
 docs/                   data source and live-capture notes
