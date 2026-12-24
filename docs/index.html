@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My ML IDS — Download | Gopal Kumar</title>
+<meta name="description" content="I built an ML-based network intrusion detection system with two guards, a learning mode and honest unseen-attack testing. Download it for Windows, Linux and macOS.">
+<style>
+:root{--bg:#0b1220;--card:#121c30;--text:#e8eef8;--muted:#a9b8cf;--accent:#4da3ff;--good:#37d67a;--warn:#ffb84d;--bad:#ff6b6b}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.6}
+.wrap{max-width:980px;margin:0 auto;padding:24px}
+header{text-align:center;padding:56px 16px 24px}
+h1{font-size:2.6rem;margin:.2em 0}h2{margin-top:2em}
+.sub{color:var(--muted);font-size:1.15rem;max-width:720px;margin:0 auto}
+.btn{display:inline-block;background:var(--accent);color:#04101f;font-weight:700;padding:14px 26px;border-radius:12px;text-decoration:none;margin:8px 6px}
+.btn.alt{background:var(--card);color:var(--text);border:1px solid #2a3c5f}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.card{background:var(--card);border:1px solid #22345a;border-radius:16px;padding:20px}
+.card h3{margin-top:0}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;overflow:hidden}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid #22345a}
+img{max-width:100%;border-radius:12px;background:#fff}
+code{background:#0e1830;padding:2px 7px;border-radius:6px}
+pre{background:#0e1830;padding:16px;border-radius:12px;overflow-x:auto}
+.muted{color:var(--muted)}.good{color:var(--good)}.warn{color:var(--warn)}
+footer{text-align:center;color:var(--muted);padding:40px 16px}
+ol li{margin:.4em 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<p class="muted">Semester 4 project · B.E. (Hons) CSE — Cybersecurity · Chandigarh University</p>
+<h1>🛡️ My ML IDS</h1>
+<p class="sub">I am <strong>Gopal Kumar</strong>. I built a network intrusion detection system that learns behaviour instead of memorising signatures — like 1.1.1.1, you download it, press <strong>Connect</strong>, and it watches your own traffic all the time. Press Disconnect and it stops.</p>
+<p>
+<a class="btn" href="downloads/ml-ids-windows.zip">⬇ Download for Windows</a>
+<a class="btn" href="downloads/ml-ids-linux-macos.zip">⬇ Download for Linux / macOS</a>
+<a class="btn alt" href="https://github.com/gopalesprit6-bit/ml-ids-project">View my code on GitHub</a>
+</p>
+<p class="muted">Free and open source. No server, no account, no domain needed — it runs on your own computer.</p>
+</header>
+
+<h2>What it is</h2>
+<p>A traditional IDS is a guard with a photo album of known thieves: it only catches attacks it has already seen. Mine learns what traffic <em>behaves</em> like. I trained machine learning models on the CICIDS2017 dataset (2.52 million cleaned flows, 70 features) and built a live desktop app around the winner.</p>
+
+<div class="grid">
+<div class="card"><h3>👮 Guard 1 — the classifier</h3><p>XGBoost, the winner of my four-model race. It names known attacks: DDoS, DoS, PortScan, Bot, brute force and more. <span class="good">99.76% accuracy, 99.95% attack recall, 0.14% false alarms</span> on held-out flows.</p></div>
+<div class="card"><h3>🕵️ Guard 2 — the anomaly guard</h3><p>Trained only on normal (BENIGN) traffic. If a flow does not look normal at all, it raises a <span class="warn">"suspicious — possible unseen attack"</span> alert, with reasons. I also use my model's own uncertainty: a new attack makes the classifier hesitate, and that hesitation is a signal.</p></div>
+<div class="card"><h3>🎓 Learning mode</h3><p>Every computer's normal traffic is different. On first Connect, Guard 2 automatically learns <em>your</em> normal traffic (about 2,000 flows), then switches itself to full protection. Guard 1 protects you the whole time. There is a "Relearn normal traffic" button if your normal changes.</p></div>
+<div class="card"><h3>💬 Every alert explains itself</h3><p>Using SHAP, each alert shows which features pushed my model to raise it — so you see <em>why</em>, not just <em>what</em>.</p></div>
+</div>
+
+<h2>My most honest result: unseen attacks</h2>
+<p>I hid a whole attack family during training, as if it were a brand-new attack — a zero-day, new malware, an AI-generated variant. My classifier alone caught <strong>0.0%</strong> of held-out Bot and <strong>0.5%</strong> of held-out PortScan. That failure is my finding, and I did not hide it.</p>
+<p>Then I added Guard 2 and my uncertainty signal and measured again: held-out Bot detection rose to <strong>12.9%</strong> and PortScan to <strong>3.7%</strong>, at roughly 2% false alarms. Better, not solved — most of a truly new Bot still passes, because one flow can genuinely look normal. I would rather show you that number than a dressed-up 99%.</p>
+<img src="https://raw.githubusercontent.com/gopalesprit6-bit/ml-ids-project/main/results/plots/anomaly_unseen_before_after.png" alt="Unseen attack detection before and after my anomaly guard">
+
+<h2>My model race</h2>
+<table>
+<tr><th>Model</th><th>Accuracy</th><th>Macro F1</th><th>Attack recall</th><th>False alarms</th></tr>
+<tr><td>XGBoost (my winner)</td><td>99.76%</td><td>0.9092</td><td>99.95%</td><td>0.14%</td></tr>
+<tr><td>Random Forest</td><td>99.70%</td><td>0.8794</td><td>99.84%</td><td>0.15%</td></tr>
+<tr><td>Decision Tree</td><td>99.66%</td><td>0.8972</td><td>99.87%</td><td>0.20%</td></tr>
+<tr><td>Logistic Regression</td><td>96.22%</td><td>0.6613</td><td>96.59%</td><td>3.51%</td></tr>
+</table>
+<p><img src="https://raw.githubusercontent.com/gopalesprit6-bit/ml-ids-project/main/results/plots/confusion_xgboost.png" alt="Confusion matrix of my XGBoost model"></p>
+<p><img src="https://raw.githubusercontent.com/gopalesprit6-bit/ml-ids-project/main/results/plots/shap_global_importance.png" alt="SHAP feature importance"></p>
+
+<h2>Download for all operating systems</h2>
+<div class="grid">
+<div class="card">
+<h3>🪟 Windows</h3>
+<p><a class="btn" href="downloads/ml-ids-windows.zip">⬇ ml-ids-windows.zip</a></p>
+<ol>
+<li>Install Python 3.11+ from python.org (tick "Add python.exe to PATH").</li>
+<li>Unzip the download anywhere, e.g. <code>C:\ml-ids</code>.</li>
+<li>Open PowerShell in that folder and run:<pre>python -m venv .venv
+.venv\Scripts\pip install -r requirements.txt</pre></li>
+<li>Double-click <code>Run_Live_IDS.bat</code>. Windows asks for administrator permission (UAC) — press <strong>Yes</strong>, packet capture needs it.</li>
+<li>Press <strong>Connect</strong>. Learning mode starts by itself. Tick "Start with Windows" if you want it always on.</li>
+</ol>
+</div>
+<div class="card">
+<h3>🐧 Linux</h3>
+<p><a class="btn" href="downloads/ml-ids-linux-macos.zip">⬇ ml-ids-linux-macos.zip</a></p>
+<ol>
+<li>Install Python 3.11+ (<code>sudo apt install python3 python3-venv</code> on Debian/Ubuntu).</li>
+<li>Unzip, then in that folder:<pre>python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt</pre></li>
+<li>Run it with sudo — live capture needs it:<pre>sudo .venv/bin/python live_ids.py</pre></li>
+<li>Press <strong>Connect</strong>. Learning mode starts by itself.</li>
+</ol>
+</div>
+<div class="card">
+<h3>🍎 macOS</h3>
+<p><a class="btn" href="downloads/ml-ids-linux-macos.zip">⬇ ml-ids-linux-macos.zip</a></p>
+<ol>
+<li>Install Python 3.11+ from python.org.</li>
+<li>Unzip, then in Terminal in that folder:<pre>python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt</pre></li>
+<li>Run it with sudo — live capture needs it:<pre>sudo .venv/bin/python live_ids.py</pre></li>
+<li>Press <strong>Connect</strong>. Learning mode starts by itself.</li>
+</ol>
+</div>
+</div>
+<p class="muted">Prefer the full source with dataset scripts, experiments, paper and tests? Clone my repo: <code>git clone https://github.com/gopalesprit6-bit/ml-ids-project.git</code></p>
+
+<h2>What happens when you Connect</h2>
+<ol>
+<li>Live packets from <strong>your own computer</strong> are grouped into flows — one connection's story. IPv4 and IPv6 both.</li>
+<li>Each flow becomes 70 features: packet sizes, duration, byte rates and more.</li>
+<li>Guard 1 names known attacks. Guard 2 flags flows that do not look normal. My uncertainty signal catches some of what both miss.</li>
+<li>The table shows it live: time, from where, to where, protocol, packets, bytes, verdict. Red = attack, yellow = suspicious. Click a row for the reasons.</li>
+<li>Everything is saved to a <code>logs/</code> folder while you stay connected, so you can open it later and see what happened.</li>
+</ol>
+
+<h2>My honest limits</h2>
+<ul>
+<li>A truly new attack still mostly gets past — 12.9% Bot, 3.7% PortScan in my held-out test. This is measured, not hidden.</li>
+<li>Guard 2 needs its learning period on each computer; before that it would cry wolf, so its alerts stay muted while learning.</li>
+<li>HTTPS content stays encrypted. I see metadata — where, how big, how fast — like every flow-based IDS. I do not break anyone's privacy.</li>
+<li>Verdicts come when a flow ends or goes quiet, not mid-packet. That is how flow-based detection works everywhere.</li>
+<li>Only watch traffic you own or have permission to watch. This is my college project, built for learning and defence.</li>
+</ul>
+
+<footer>
+<p>I built this on my own for my Semester 4 project, under the guidance of my faculty supervisor Younis Ahmad Mir.</p>
+<p>Gopal Kumar · UID 25BCY70077 · class 25BCY-3 A · <a href="https://github.com/gopalesprit6-bit/ml-ids-project">github.com/gopalesprit6-bit/ml-ids-project</a></p>
+</footer>
+</div>
+</body>
+</html>
