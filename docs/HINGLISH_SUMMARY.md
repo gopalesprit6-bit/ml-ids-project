@@ -36,3 +36,21 @@
    push ho jayega. Sab kuch push-ready hai, pehla commit bhi ho gaya hai.
 
 Padhai aur exam par dhyaan do bhai - project ka kaam khatm hai.
+
+## Live app aur seekhne wala mode (naya)
+- Desktop app hai, 1.1.1.1 jaisa: `Run_Live_IDS.bat` kholo, UAC par Yes,
+  **Connect** dabao - hamesha on, live flow table me dikhte rahenge,
+  **Disconnect** dabao to band. "Start with Windows" tick bhi hai.
+- Pehle Connect par dusra chaukidaar **khud seekhne ke mode** me chala
+  jata hai: app me dikhega "Learning your normal traffic: X/2000 flows".
+  Pehla chaukidaar us dauraan bhi jaane-pehchane attack pakadta rahega,
+  sirf "suspicious" wale alarm seekhne tak chup rahenge.
+- 2,000 normal flow seekh lene par (ya 6 ghante connected rehne par,
+  kam se kam 500 flow ke saath) dusra chaukidaar khud taiyaar hokar
+  poori raksha par aa jayega - kuch dabana nahi padega. Agli baar
+  Connect par wo seekha hua normal khud load ho jayega.
+- Normal badal jaye ya shak ho to **"Relearn normal traffic"** button
+  dabao, seekhna dobara shuru ho jayega.
+- Imaandaar seema: seekhna pehle chaukidaar par bharosa karta hai. Seekhne
+  ke dauraan koi bilkul naya attack normal samajh kar seekh liya jaye to
+  baseline bigad sakta hai - isiliye Relearn button hai.

@@ -21,6 +21,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from flow_features import FEATURES, FlowTable, parse_ipv4  # noqa: E402
+from learning_mode import BaselineLearner, reset_baseline  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 
@@ -34,14 +35,43 @@ class LivePredictor:
         self.model = bundle["model"]
         self.features = bundle["features"]
         self.classes = bundle["classes"]
-        self.guard = None
-        guard_path = os.path.join(ROOT, "models", "anomaly_detector.joblib")
-        if os.path.exists(guard_path):
-            import __main__
-            from anomaly import AnomalyGuard
-            __main__.AnomalyGuard = AnomalyGuard
-            self.guard = joblib.load(guard_path)["guard"]
+        # Stage 2 learns this machine's own normal traffic. With no
+        # local baseline yet it starts in learning mode automatically:
+        # stage-1 alerts work from the first second, stage-2
+        # "suspicious" stays muted until learning finishes, then full
+        # protection switches on by itself. The shipped lab-trained
+        # guard is only a fallback if learning cannot run.
+        self.learner = BaselineLearner(self.features)
+        self.learner.start_session()
+        self.guard = self.learner.guard
+        if self.guard is None:
+            guard_path = os.path.join(
+                ROOT, "models", "anomaly_detector.joblib")
+            if os.path.exists(guard_path):
+                import __main__
+                from anomaly import AnomalyGuard
+                __main__.AnomalyGuard = AnomalyGuard
+                self.lab_guard = joblib.load(guard_path)["guard"]
+            else:
+                self.lab_guard = None
+        else:
+            self.lab_guard = None
         self._explainer = None
+
+    @property
+    def learning(self):
+        return self.learner.learning
+
+    def learning_status(self):
+        return self.learner.status_text()
+
+    def relearn(self):
+        """Forget this machine's normal traffic and learn it again."""
+        self.learner.relearn()
+        self.guard = None
+
+    def close(self):
+        self.learner.end_session()
 
     def predict(self, feature_values):
         """feature_values: list aligned with flow_features.FEATURES."""
@@ -54,14 +84,35 @@ class LivePredictor:
         stage1 = label != "BENIGN"
         score = 0.0
         suspicious = False
-        if self.guard is not None:
-            score = float(self.guard.scores(X)[0])
-            suspicious = (not stage1) and score > self.guard.threshold
         reasons = ""
-        if stage1:
-            reasons = self._shap_reasons(X, pred)
-        elif suspicious:
-            reasons = self.guard.reasons(X[0])
+        just_learned = False
+        if self.learning:
+            # Stage 2 is still learning this machine's normal traffic.
+            # Stage-1 attack alerts fire normally; stage-2 suspicious
+            # stays muted, and benign flows become learning examples.
+            # Attack flows are never collected (poisoning guard).
+            just_learned = self.learner.observe(X[0], label)
+            if just_learned:
+                self.guard = self.learner.guard
+            if stage1:
+                reasons = self._shap_reasons(X, pred)
+            elif just_learned:
+                reasons = ("Learning finished - my second guard now "
+                           "knows this machine's normal traffic. "
+                           "Full protection is on.")
+            else:
+                reasons = (f"Stage 2 is learning: "
+                           f"{self.learner.collected}/"
+                           f"{self.learner.target} normal flows. "
+                           f"Suspicious alerts start when it finishes.")
+        else:
+            if self.guard is not None:
+                score = float(self.guard.scores(X)[0])
+                suspicious = (not stage1) and score > self.guard.threshold
+            if stage1:
+                reasons = self._shap_reasons(X, pred)
+            elif suspicious:
+                reasons = self.guard.reasons(X[0])
         return {
             "prediction": label if stage1 else (
                 "SUSPICIOUS" if suspicious else "BENIGN"),
@@ -69,6 +120,10 @@ class LivePredictor:
             "stage": 1 if stage1 else (2 if suspicious else 0),
             "anomaly_score": round(score, 4),
             "reasons": reasons,
+            "learning": self.learning,
+            "learning_progress": (self.learner.collected,
+                                  self.learner.target),
+            "just_learned": just_learned,
         }
 
     def _shap_reasons(self, X, pred):
@@ -224,7 +279,20 @@ class CaptureEngine:
             pass
         for flow in self.table.drain_all():
             self._judge(flow)
+        if self.predictor is not None:
+            # Save partial learning progress so Disconnect does not
+            # throw away what stage 2 has already learned.
+            self.predictor.close()
         self._threads = []
+
+    def relearn(self):
+        if self.predictor is not None:
+            self.predictor.relearn()
+
+    def learning_status(self):
+        if self.predictor is None:
+            return ""
+        return self.predictor.learning_status()
 
     def _capture_loop(self):
         while not self._stop.is_set():

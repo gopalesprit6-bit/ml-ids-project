@@ -79,3 +79,37 @@ I can still export a pcap through CICFlowMeter and upload the flow
 CSV to my Streamlit dashboard (`streamlit run app.py`). That path
 uses the exact tool that produced my training data, so it stays as
 my cross-check for the live feature computation.
+
+## Automatic learning mode - stage 2 learns my normal traffic
+
+The anomaly guard I shipped learned "normal" from the CICIDS2017
+lab. On my own laptop, ordinary traffic looked suspicious to it,
+because every machine has its own normal. So on first Connect, with
+no local baseline yet, learning mode turns on by itself:
+
+- Stage 1 (my classifier) guards normally from the first second;
+  known-attack alerts are never muted.
+- Stage-2 "suspicious" alerts stay muted while learning, and the app
+  shows progress: "Learning your normal traffic: X/2000 flows".
+- Only flows stage 1 calls BENIGN are collected as normal examples.
+  Flows stage 1 calls an attack are never collected, so a known
+  attack cannot teach the guard that it is normal.
+- After 2,000 benign flows - or 6 connected hours with at least 500
+  flows, whichever comes first - the guard retrains on this
+  machine's own normal traffic (80% fit, 20% threshold calibration
+  at my usual ~1% false-alarm budget), saves itself to
+  `models/anomaly_local.joblib`, and full protection switches on
+  automatically. That file is gitignored: it is this machine's
+  baseline, not shared code.
+- Later Connects load the local baseline automatically. Partial
+  learning progress survives Disconnect. The "Relearn normal
+  traffic" button forgets the baseline and starts learning again -
+  useful if my usage changes a lot, or if I ever suspect the
+  baseline was poisoned.
+
+Honest limitation: learning trusts stage 1. A genuinely new attack
+that stage 1 calls BENIGN during the learning window would be
+collected as "normal" and could poison the baseline. Excluding
+stage-1 attacks stops known attacks doing that; it cannot stop a
+new one. Learning during ordinary use on my own machine, plus the
+Relearn button, is my practical answer - not a proof.

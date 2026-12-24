@@ -114,6 +114,27 @@ and there is a "Start with Windows" toggle.
 python live_ids.py        # or double-click Run_Live_IDS.bat on Windows
 ```
 
+On first Connect, my second guard learns this machine's own normal
+traffic by itself. The shipped anomaly guard learned "normal" from
+the CICIDS2017 lab, and my laptop's ordinary traffic looked
+suspicious to it - every machine has its own normal. So learning mode
+turns on automatically: stage-1 known-attack alerts work from the
+first second, stage-2 "suspicious" alerts stay muted while the app
+shows "Learning your normal traffic: X/2000 flows", and flows my
+classifier calls BENIGN become the learning examples. Flows it calls
+an attack are never collected, so a known attack cannot teach the
+guard that it is normal. After 2,000 benign flows (or 6 connected
+hours with at least 500 flows, whichever comes first) the guard
+retrains on this machine's normal traffic, saves itself to
+`models/anomaly_local.joblib` (kept out of Git - it is this machine's
+baseline, not shared code), and full protection switches on
+automatically. Later Connects load that baseline by themselves, and
+the "Relearn normal traffic" button wipes it and starts again.
+Partial progress survives Disconnect. One honest limitation: learning
+trusts stage 1, so a genuinely new attack that stage 1 calls BENIGN
+during the learning window could poison the baseline - excluding
+stage-1 attacks stops known attacks doing that, not new ones.
+
 On Windows it asks for administrator rights once (packet capture
 needs them) and uses a raw socket on my own interface - no extra
 driver install. I only ever capture my own machine's traffic, and
@@ -153,6 +174,7 @@ live_ids.py             my always-on desktop IDS (Connect/Disconnect)
 Run_Live_IDS.bat        double-click launcher for the live app
 app.py                  my Streamlit dashboard (alerts with reasons)
 src/live_capture.py     live capture engine + two-guard prediction + logs
+src/learning_mode.py    stage 2 learns this machine's normal traffic
 src/flow_features.py    packets -> flows -> my 70 training features
 src/data.py             loading, cleaning, family grouping
 src/download_data.py    dataset download with checksum verification

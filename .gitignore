@@ -12,3 +12,5 @@ results/*.log
 results/lightweight_partial.json
 
 logs/
+models/anomaly_local.joblib
+models/anomaly_learning.npz

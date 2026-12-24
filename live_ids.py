@@ -41,6 +41,12 @@ class LiveIdsApp:
         self.button = ttk.Button(top, text="Connect", width=16,
                                  command=self.toggle)
         self.button.pack(side="right")
+        self.relearn_button = ttk.Button(
+            top, text="Relearn normal traffic",
+            command=self.relearn)
+        self.relearn_button.pack(side="right", padx=6)
+        self.learn_label = ttk.Label(top, text="")
+        self.learn_label.pack(side="right", padx=10)
         self.stats_label = ttk.Label(top, text="")
         self.stats_label.pack(side="right", padx=16)
 
@@ -111,6 +117,25 @@ class LiveIdsApp:
             return
         self.status.config(text="Connected - watching live")
         self.button.config(text="Disconnect", state="normal")
+        self.learn_label.config(text=self.engine.learning_status())
+
+    def relearn(self):
+        # Forget this machine's learned normal traffic. If connected,
+        # learning restarts at once; if not, the next Connect learns.
+        if self.engine is not None:
+            self.engine.relearn()
+            self.learn_label.config(text=self.engine.learning_status())
+        else:
+            sys.path.insert(0, os.path.join(ROOT, "src"))
+            from learning_mode import reset_baseline
+            reset_baseline()
+            self.learn_label.config(
+                text="Normal traffic forgotten - next Connect relearns")
+        self.detail.delete("1.0", "end")
+        self.detail.insert(
+            "1.0", "I forgot this machine's normal traffic. Stage 1 "
+                   "keeps guarding; stage 2 learns again from benign "
+                   "flows and switches itself back on when done.")
 
     def disconnect(self):
         if self.engine is not None:
@@ -118,6 +143,7 @@ class LiveIdsApp:
             self.engine = None
         self.status.config(text="Disconnected")
         self.button.config(text="Connect")
+        self.learn_label.config(text="")
 
     def _on_flow(self, summary, verdict):
         self.rows.put((summary, verdict))
@@ -150,6 +176,7 @@ class LiveIdsApp:
             self.stats_label.config(
                 text=f"packets {s['packets']} | flows {s['flows']} | "
                      f"alerts {s['alerts']} | suspicious {s['suspicious']}")
+            self.learn_label.config(text=self.engine.learning_status())
         self.root.after(300, self.pump)
 
     def show_reasons(self, _event):
