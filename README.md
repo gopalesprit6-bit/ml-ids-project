@@ -98,6 +98,37 @@ system I built end to end. Web Attack flows are still my weakest class
 dataset, not on live university traffic. I only test live capture on my
 own isolated setup.
 
+## Live mode - my always-on desktop IDS
+
+Dataset flows proved my model, but a real IDS has to watch live
+traffic and stay on. So I built a desktop app that works like
+1.1.1.1 WARP: run it, press **Connect**, and it keeps watching my own
+machine's traffic until I press **Disconnect**. Every finished flow
+appears live in the table - time, source, destination, protocol,
+packets, bytes, and my model's verdict. Known attacks turn red,
+suspicious flows turn orange, and clicking a row shows the reasons.
+All flows are saved to `logs/` (SQLite + daily CSV) while connected,
+and there is a "Start with Windows" toggle.
+
+```bash
+python live_ids.py        # or double-click Run_Live_IDS.bat on Windows
+```
+
+On Windows it asks for administrator rights once (packet capture
+needs them) and uses a raw socket on my own interface - no extra
+driver install. I only ever capture my own machine's traffic, and
+only metadata: headers, sizes, timings. Encrypted content is never
+visible, which is exactly how a real IDS sees the network too.
+
+Honest limits of live mode: I recompute the 70 CICFlowMeter features
+from packet headers myself. Most are exact arithmetic on the packets
+I saw; Active/Idle times use a 1-second activity gap (close to
+CICFlowMeter, not identical), and subflow counts report the whole
+flow as one subflow. Details are in `docs/LIVE_CAPTURE.md`. A flow is
+judged when it closes or goes idle, so a verdict comes seconds after
+a connection ends, not mid-packet - that is how flow-based detection
+works everywhere.
+
 ## How to run my project
 
 ```bash
@@ -118,7 +149,11 @@ VS Code, installs what is missing, and sets up the environment.
 ## My project structure
 
 ```text
+live_ids.py             my always-on desktop IDS (Connect/Disconnect)
+Run_Live_IDS.bat        double-click launcher for the live app
 app.py                  my Streamlit dashboard (alerts with reasons)
+src/live_capture.py     live capture engine + two-guard prediction + logs
+src/flow_features.py    packets -> flows -> my 70 training features
 src/data.py             loading, cleaning, family grouping
 src/download_data.py    dataset download with checksum verification
 src/train.py            training and fair comparison of four models

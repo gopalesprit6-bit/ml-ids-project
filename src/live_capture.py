@@ -1,0 +1,291 @@
+"""My live capture engine: Connect, watch my own traffic, Disconnect.
+
+I capture only my own machine's network interface. On Windows I use a
+raw socket with SIO_RCVALL, which needs the app to run as
+administrator but needs no extra driver install. On Linux I use an
+AF_PACKET socket (root or CAP_NET_RAW). If scapy is installed I can
+use it instead, but I do not depend on it.
+
+Every finished flow goes through my two guards: the XGBoost
+classifier names known attacks, the anomaly guard flags flows that do
+not look like my normal traffic. Only metadata is ever read - packet
+headers, sizes and timings. Encrypted content stays encrypted and
+invisible, which is exactly how a real IDS sees it too.
+"""
+import os
+import socket
+import sqlite3
+import sys
+import threading
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from flow_features import FEATURES, FlowTable, parse_ipv4  # noqa: E402
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+
+
+class LivePredictor:
+    """My two guards, loaded once, predicting flow by flow."""
+
+    def __init__(self):
+        import joblib
+        bundle = joblib.load(os.path.join(ROOT, "models", "best_model.joblib"))
+        self.model = bundle["model"]
+        self.features = bundle["features"]
+        self.classes = bundle["classes"]
+        self.guard = None
+        guard_path = os.path.join(ROOT, "models", "anomaly_detector.joblib")
+        if os.path.exists(guard_path):
+            import __main__
+            from anomaly import AnomalyGuard
+            __main__.AnomalyGuard = AnomalyGuard
+            self.guard = joblib.load(guard_path)["guard"]
+        self._explainer = None
+
+    def predict(self, feature_values):
+        """feature_values: list aligned with flow_features.FEATURES."""
+        import numpy as np
+        row = dict(zip(FEATURES, feature_values))
+        X = np.array([[row.get(name, 0.0) for name in self.features]],
+                     dtype="float32")
+        pred = int(self.model.predict(X)[0])
+        label = self.classes[pred]
+        stage1 = label != "BENIGN"
+        score = 0.0
+        suspicious = False
+        if self.guard is not None:
+            score = float(self.guard.scores(X)[0])
+            suspicious = (not stage1) and score > self.guard.threshold
+        reasons = ""
+        if stage1:
+            reasons = self._shap_reasons(X, pred)
+        elif suspicious:
+            reasons = self.guard.reasons(X[0])
+        return {
+            "prediction": label if stage1 else (
+                "SUSPICIOUS" if suspicious else "BENIGN"),
+            "alert": bool(stage1 or suspicious),
+            "stage": 1 if stage1 else (2 if suspicious else 0),
+            "anomaly_score": round(score, 4),
+            "reasons": reasons,
+        }
+
+    def _shap_reasons(self, X, pred):
+        try:
+            import numpy as np
+            import shap
+            if self._explainer is None:
+                self._explainer = shap.TreeExplainer(self.model)
+            values = self._explainer.shap_values(X)
+            if isinstance(values, list):
+                contrib = np.asarray(values[pred])[0]
+            else:
+                arr = np.asarray(values)
+                contrib = arr[0, :, pred] if arr.ndim == 3 else arr[0]
+            best = np.argsort(np.abs(contrib))[::-1][:3]
+            return "; ".join(
+                f"{self.features[i]} = {X[0, i]:.4g} (push {contrib[i]:+.3f})"
+                for i in best)
+        except Exception:
+            return ""
+
+
+class FlowLogger:
+    """I save every judged flow to SQLite and a daily CSV while connected."""
+
+    def __init__(self, log_dir=None):
+        self.log_dir = log_dir or os.path.join(ROOT, "logs")
+        os.makedirs(self.log_dir, exist_ok=True)
+        self.db_path = os.path.join(self.log_dir, "live_flows.db")
+        self._lock = threading.Lock()
+        self._db = sqlite3.connect(self.db_path, check_same_thread=False)
+        self._db.execute(
+            "CREATE TABLE IF NOT EXISTS flows ("
+            "ts REAL, time TEXT, src TEXT, dst TEXT, protocol TEXT,"
+            " packets INTEGER, bytes INTEGER, duration_s REAL,"
+            " prediction TEXT, alert INTEGER, stage INTEGER,"
+            " anomaly_score REAL, reasons TEXT)")
+        self._db.commit()
+
+    def log(self, summary, verdict):
+        day = time.strftime("%Y-%m-%d")
+        csv_path = os.path.join(self.log_dir, f"live_flows_{day}.csv")
+        with self._lock:
+            self._db.execute(
+                "INSERT INTO flows VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (time.time(), summary["time"], summary["src"],
+                 summary["dst"], summary["protocol"], summary["packets"],
+                 summary["bytes"], summary["duration_s"],
+                 verdict["prediction"], int(verdict["alert"]),
+                 verdict["stage"], verdict["anomaly_score"],
+                 verdict["reasons"]))
+            self._db.commit()
+            new_file = not os.path.exists(csv_path)
+            with open(csv_path, "a", encoding="utf-8") as fh:
+                if new_file:
+                    fh.write("time,src,dst,protocol,packets,bytes,"
+                             "duration_s,prediction,alert,stage,"
+                             "anomaly_score,reasons\n")
+                reasons = verdict["reasons"].replace(",", ";")
+                fh.write(
+                    f"{summary['time']},{summary['src']},{summary['dst']},"
+                    f"{summary['protocol']},{summary['packets']},"
+                    f"{summary['bytes']},{summary['duration_s']},"
+                    f"{verdict['prediction']},{int(verdict['alert'])},"
+                    f"{verdict['stage']},{verdict['anomaly_score']},"
+                    f"{reasons}\n")
+
+
+def own_ip_addresses():
+    """My machine's own IPv4 addresses, to pick the capture interface."""
+    # The address my default route uses comes first: that is my real
+    # network interface, not a VPN/virtual adapter like Tailscale.
+    ordered = []
+    try:
+        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        probe.connect(("8.8.8.8", 80))
+        ordered.append(probe.getsockname()[0])
+        probe.close()
+    except OSError:
+        pass
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None,
+                                       socket.AF_INET):
+            ip = info[4][0]
+            if ip not in ordered and not ip.startswith("127."):
+                ordered.append(ip)
+    except OSError:
+        pass
+    return [ip for ip in ordered if not ip.startswith("127.")]
+
+
+class CaptureEngine:
+    """Connect = start capturing my own interface. Disconnect = stop.
+
+    on_flow(summary, verdict) is called for every judged flow.
+    on_packet(packet) is called for raw packet counters if given.
+    """
+
+    def __init__(self, on_flow, on_packet=None, interface_ip=None):
+        self.on_flow = on_flow
+        self.on_packet = on_packet
+        self.interface_ip = interface_ip
+        self.table = FlowTable()
+        self.predictor = None
+        self.logger = None
+        self._stop = threading.Event()
+        self._threads = []
+        self.stats = {"packets": 0, "flows": 0, "alerts": 0,
+                      "suspicious": 0, "bytes": 0}
+        self.error = None
+
+    # -- socket setup -------------------------------------------------
+    def _open_socket(self):
+        if sys.platform.startswith("win"):
+            ip = self.interface_ip or (own_ip_addresses() or [None])[0]
+            if not ip:
+                raise RuntimeError(
+                    "I could not find my own network interface address.")
+            sock = socket.socket(socket.AF_INET, socket.SOCK_RAW,
+                                 socket.IPPROTO_IP)
+            sock.bind((ip, 0))
+            sock.setsockopt(socket.IPPROTO_IP, socket.IP_HDRINCL, 1)
+            # SIO_RCVALL: give me every packet on my own interface.
+            sock.ioctl(socket.SIO_RCVALL, socket.RCVALL_ON)
+            return sock
+        # Linux: AF_PACKET sees Ethernet frames; I strip the header.
+        sock = socket.socket(socket.AF_PACKET, socket.SOCK_RAW,
+                             socket.ntohs(0x0003))
+        return sock
+
+    # -- main loops ---------------------------------------------------
+    def start(self):
+        self.predictor = LivePredictor()
+        self.logger = FlowLogger()
+        self._sock = self._open_socket()
+        self._sock.settimeout(0.5)
+        self._stop.clear()
+        for target in (self._capture_loop, self._judge_loop):
+            thread = threading.Thread(target=target, daemon=True)
+            thread.start()
+            self._threads.append(thread)
+
+    def stop(self):
+        self._stop.set()
+        try:
+            if sys.platform.startswith("win"):
+                self._sock.ioctl(socket.SIO_RCVALL, socket.RCVALL_OFF)
+        except Exception:
+            pass
+        try:
+            self._sock.close()
+        except Exception:
+            pass
+        for flow in self.table.drain_all():
+            self._judge(flow)
+        self._threads = []
+
+    def _capture_loop(self):
+        while not self._stop.is_set():
+            try:
+                raw = self._sock.recv(65535)
+            except socket.timeout:
+                continue
+            except OSError as exc:
+                if not self._stop.is_set():
+                    self.error = str(exc)
+                break
+            if not sys.platform.startswith("win"):
+                if len(raw) < 14:
+                    continue
+                eth_type = (raw[12] << 8) | raw[13]
+                if eth_type != 0x0800:      # IPv4 only
+                    continue
+                raw = raw[14:]
+            pkt = parse_ipv4(raw)
+            if pkt is None:
+                continue
+            self.stats["packets"] += 1
+            self.stats["bytes"] += pkt.length
+            self.table.add(pkt)
+            if self.on_packet:
+                self.on_packet(pkt)
+
+    def _judge_loop(self):
+        while not self._stop.is_set():
+            time.sleep(1.0)
+            for flow in self.table.finished():
+                self._judge(flow)
+
+    def _judge(self, flow):
+        if len(flow.packets) < 1:
+            return
+        summary = flow.summary()
+        verdict = self.predictor.predict(flow.features())
+        self.stats["flows"] += 1
+        if verdict["alert"]:
+            self.stats["alerts"] += 1
+        if verdict["stage"] == 2:
+            self.stats["suspicious"] += 1
+        if self.logger:
+            self.logger.log(summary, verdict)
+        self.on_flow(summary, verdict)
+
+
+def is_admin():
+    if sys.platform.startswith("win"):
+        try:
+            import ctypes
+            return bool(ctypes.windll.shell32.IsUserAnAdmin())
+        except Exception:
+            return False
+    return os.geteuid() == 0
+
+
+def relaunch_as_admin():
+    """Ask Windows for administrator rights (the UAC Yes tap)."""
+    import ctypes
+    params = " ".join(f'"{arg}"' for arg in sys.argv)
+    ctypes.windll.shell32.ShellExecuteW(
+        None, "runas", sys.executable, params, None, 1)

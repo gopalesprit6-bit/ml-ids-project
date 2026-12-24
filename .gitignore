@@ -10,3 +10,5 @@ models/logistic_regression.joblib
 models/xgboost.joblib
 results/*.log
 results/lightweight_partial.json
+
+logs/
