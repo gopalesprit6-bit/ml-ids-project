@@ -29,11 +29,6 @@
   jo missing hai wo install kar dega, fir libraries laga dega.
 - Data download karna ho to: `.venv\Scripts\python src\download_data.py`
 
-## Ab kya bacha hai (bas itna)
-1. Younis sir ka jawab (mail ja chuka hai).
-2. 29 December se pehle CUIMS par proposal submit karna.
-3. GitHub par push - repo ka naam aur public/private tum bata do, fir
-   push ho jayega. Sab kuch push-ready hai, pehla commit bhi ho gaya hai.
 
 Padhai aur exam par dhyaan do bhai - project ka kaam khatm hai.
 

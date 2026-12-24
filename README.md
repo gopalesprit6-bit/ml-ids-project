@@ -1,9 +1,7 @@
 # ML-Based Network Intrusion Detection System
 
-I am **Gopal Kumar** (UID 25BCY70077, class 25BCY-3 A), a B.E. (Hons) CSE -
-Cybersecurity student at Chandigarh University. I built this project on my
-own for my Semester 4 project (January-June 2027), under the guidance of
-my faculty supervisor, **Younis Ahmad Mir**.
+I am **Gopal Kumar**, a cybersecurity student. I built this project on my
+own as an individual project.
 
 ## Why I built this
 
