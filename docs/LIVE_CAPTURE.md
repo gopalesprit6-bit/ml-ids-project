@@ -2,7 +2,7 @@
 
 A dataset proves a model, but an IDS that only runs when I feed it a
 CSV is not really guarding anything. So I built a live mode that
-works like 1.1.1.1 WARP: I run the app, press **Connect**, and it
+I run the app, press **Connect**, and it
 stays on, watching my own machine's traffic and showing every flow
 live, until I press **Disconnect**.
 
@@ -20,7 +20,7 @@ and I do not generate attack traffic against any system I do not own.
 3. I press **Connect**. Flows start appearing in the table as they
    finish: time, source, destination, protocol, packets, bytes, and
    my verdict. Red rows are known attacks named by my classifier,
-   orange rows are suspicious flows flagged by my anomaly guard.
+   orange rows are suspicious flows flagged by my anomaly detector.
    Clicking a row shows the reasons (SHAP for stage 1, distance from
    normal for stage 2).
 4. Everything is saved while connected: `logs/live_flows.db`
@@ -33,7 +33,7 @@ and I do not generate attack traffic against any system I do not own.
 Packets are grouped into flows (source/destination IP and port plus
 protocol, both directions). When a flow closes (FIN/RST), goes idle
 for 15 seconds, or runs for 60 seconds, I compute the same 70
-features my model was trained on and run both guards: the XGBoost
+features my model was trained on and run both stages: the XGBoost
 classifier first, then the benign-only anomaly guard.
 
 So a verdict arrives seconds after a connection ends or goes quiet,
@@ -59,7 +59,7 @@ recompute them from packet headers myself (`src/flow_features.py`):
   flow as one subflow. `Fwd Header Length.1` is a duplicated column
   in the training CSV, so I fill it with the same value.
 
-## Honest limits
+## Limitations
 
 - I see metadata only: headers, sizes, timings. HTTPS and other
   encrypted content is invisible to me - and to every real IDS.
@@ -68,14 +68,14 @@ recompute them from packet headers myself (`src/flow_features.py`):
   unusual-but-harmless traffic, which is why every alert shows its
   reasons and the anomaly score.
 - My unseen-attack result still stands in spirit: a completely new
-  attack family mostly passes both guards, though my classifier's
+  attack family mostly passes both stages, though my classifier's
   probability entropy now catches more of it (see
   `docs/UNSEEN_ATTACKS.md`). Live mode makes the system always-on,
   not all-knowing.
 - IPv6 is supported: I parse the IPv6 header, walk extension
   headers (Hop-by-Hop, Routing, Fragment, AH, Destination
   Options), and judge IPv6 TCP/UDP/ICMPv6 flows with the same 70
-  features and both guards. On Linux one AF_PACKET socket sees
+  features and both stages. On Linux one AF_PACKET socket sees
   both families. On Windows I open a second raw socket bound to
   my own IPv6 address; Windows raw IPv6 capture can miss some
   traffic a driver like Npcap would see, and if the machine or
@@ -103,9 +103,9 @@ no local baseline yet, learning mode turns on by itself:
   shows progress: "Learning your normal traffic: X/2000 flows".
 - Only flows stage 1 calls BENIGN are collected as normal examples.
   Flows stage 1 calls an attack are never collected, so a known
-  attack cannot teach the guard that it is normal.
+  attack cannot teach the detector that it is normal.
 - After 2,000 benign flows - or 6 connected hours with at least 500
-  flows, whichever comes first - the guard retrains on this
+  flows, whichever comes first - the detector retrains on this
   machine's own normal traffic (80% fit, 20% threshold calibration
   at my usual ~1% false-alarm budget), saves itself to
   `models/anomaly_local.joblib`, and full protection switches on

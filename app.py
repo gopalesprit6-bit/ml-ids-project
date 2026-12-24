@@ -20,7 +20,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 st.set_page_config(page_title="My ML Intrusion Detection System", layout="wide")
 st.title("ML-Based Network Intrusion Detection System")
 st.write(
-    "I built this system with two guards. My XGBoost classifier names "
+    "I built this system with two stages. My XGBoost classifier names "
     "known attack families and explains each alert with SHAP reasons. "
     "My anomaly guard learned only normal traffic, so a flow that looks "
     "abnormal is flagged as suspicious - a possible unseen attack - "

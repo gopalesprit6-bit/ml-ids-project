@@ -1,6 +1,6 @@
 """My IDS desktop app - Connect and it watches, Disconnect and it stops.
 
-I built this to feel like 1.1.1.1 WARP: download the project, run this
+Download the project, run this
 file, press Connect, and my intrusion detection stays on, watching my
 own machine's traffic live. Every flow appears in the table as it
 finishes - where it went, how big it was, what my model said about

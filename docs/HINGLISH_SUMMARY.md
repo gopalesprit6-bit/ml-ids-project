@@ -14,7 +14,7 @@
   (Bot 0%, PortScan 0.5%). Isiliye dusra chaukidaar lagaya hai - anomaly
   guard, jo sirf normal traffic seekhta hai. Dono milkar Bot 2.1% aur
   PortScan 1.5% pakadte hain, jhootha alarm 0.14% se badh kar 1.04% ho
-  gaya. Sach ye hai ki guard madad karta hai, jaadu nahi - Bot traffic
+  gaya. Sach ye hai ki detector madad karta hai, lekin seema hai - Bot traffic
   normal jaisa hi dikhta hai. Ye sab paper me saaf likha hai.
 
 ## Demo kaise dikhana hai
@@ -29,10 +29,10 @@
 - Data download karna ho to: `.venv\Scripts\python src\download_data.py`
 
 
-Padhai aur exam par dhyaan do bhai - project ka kaam khatm hai.
+
 
 ## Live app aur seekhne wala mode (naya)
-- Desktop app hai, 1.1.1.1 jaisa: `Run_Live_IDS.bat` kholo, UAC par Yes,
+- Desktop app hai: `Run_Live_IDS.bat` kholo, UAC par Yes,
   **Connect** dabao - hamesha on, live flow table me dikhte rahenge,
   **Disconnect** dabao to band. "Start with Windows" tick bhi hai.
 - Pehle Connect par dusra chaukidaar **khud seekhne ke mode** me chala

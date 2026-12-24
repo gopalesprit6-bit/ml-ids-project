@@ -10,7 +10,7 @@ reuse the exact same tools forever:
   patched or even published yet. There is no signature because the
   attack itself is new.
 - **New malware command-and-control (C2)** - a fresh botnet family
-  whose infected machines phone home to a new server, often over
+  whose infected machines contact a new server, often over
   ordinary-looking ports (80/443) with small, regular beacon flows.
   This is what the Bot family in my dataset imitates.
 - **New scanning patterns** - reconnaissance that probes ports or
@@ -24,7 +24,7 @@ reuse the exact same tools forever:
   many slightly different versions of phishing, malware and traffic
   patterns cheaply, and can probe a detector to find the variant
   that slips past it. The volume of "almost the same but new"
-  attacks goes up, so a guard that only memorises yesterday's
+  attacks goes up, so a detector that only memorises yesterday's
   attacks falls behind faster than before.
 
 That is why I test unseen attacks directly instead of only
@@ -54,19 +54,19 @@ protocol: hiding Bot gave 0.0% flagged, hiding PortScan gave 0.5%.
    the held-out attacks. The measured numbers are in
    `results/unseen_improvement.json` and the README.
 
-## What I tried that did not beat the current guard
+## What I tried that did not beat the current detector
 
 I compared Isolation Forest, kNN distance, ECOD, PCA
 reconstruction, Gaussian mixtures and robust covariance
 (EllipticEnvelope), and feature subsets that drop shortcut
 features such as Destination Port and initial window sizes. None
 beat One-Class SVM on held-out Bot + PortScan at the same
-false-alarm budget, so I kept the guard I had. Dropping
+false-alarm budget, so I kept the detector I had. Dropping
 Destination Port alone changed Bot 2.05% -> 2.26% but lowered
 PortScan, so I did not keep that either. The full comparison is
 in `results/unseen_improvement.json`.
 
-## Honest limits
+## Limitations
 
 - Even with both improvements, most held-out Bot traffic still
   passes at a 1% false-alarm budget. Per-flow features have a
