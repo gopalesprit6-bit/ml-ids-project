@@ -2,7 +2,7 @@
 
 I am Gopal Kumar. My download page is the `index.html` in this folder,
 published with GitHub Pages. No server and no domain are needed; if I get
-a student domain later, the same page can move to it.
+a custom domain later, the same page can move to it.
 
 Packages (in `docs/downloads/`):
 

@@ -7,7 +7,7 @@ stays on, watching my own machine's traffic and showing every flow
 live, until I press **Disconnect**.
 
 I only ever capture my own laptop's network interface. I do not
-capture traffic on the university network or anyone else's network,
+capture traffic on anyone else's network,
 and I do not generate attack traffic against any system I do not own.
 
 ## How I run it

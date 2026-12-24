@@ -1,12 +1,11 @@
-# Bhai, tumhara project poora taiyaar hai
+# Project summary
 
 ## Kya ban gaya hai
 - Asal CICIDS2017 data par chalta hua poora system: data safai, chaaro
   models ki race, jeetne wala model (XGBoost), halka-model test,
   unseen-attack test, SHAP wali wajah har alert ke saath, aur dashboard.
 - Research paper ka draft bhi taiyaar hai, asal numbers ke saath.
-- Sab kuch tumhari awaaz me likha hai - "I built...", "my model..." -
-  kahin "the student" nahi hai.
+- Sab kuch first person me likha hai - "I built...", "my model...".
 
 ## Asal results (jhooth bilkul nahi)
 - XGBoost: 99.76% accuracy, attack recall 99.95%, jhootha alarm sirf 0.14%.

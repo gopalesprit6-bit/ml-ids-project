@@ -1,6 +1,6 @@
 # ML-Based Network Intrusion Detection System
 
-I am **Gopal Kumar**, a cybersecurity student. I built this project on my
+I am **Gopal Kumar**. I built this project on my
 own as an individual project.
 
 ## Why I built this
@@ -115,7 +115,7 @@ evaluation and explanation layer on top: unseen-attack testing,
 explainable alerts, and a measured lightweight trade-off, in one working
 system I built end to end. Web Attack flows are still my weakest class
 (they look close to normal browsing), and my results are on one public
-dataset, not on live university traffic. I only test live capture on my
+dataset, not on anyone else's live traffic. I only test live capture on my
 own isolated setup.
 
 ## Live mode - my always-on desktop IDS
