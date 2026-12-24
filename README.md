@@ -70,11 +70,33 @@ unseen attacks on this dataset. Bot traffic in CICIDS2017 looks very
 much like normal traffic flow by flow, so at a 1% false-alarm budget
 most of it still passes. Loosening the budget catches more PortScan
 (9.5% at a 10% budget) but floods the analyst with false alarms; the
-full trade-off is in `results/anomaly_tradeoff.csv`. The honest lesson
-of my project is that per-flow features alone are not enough for truly
-new attacks - behaviour over time (many flows from one host) is where
-I would look next. Hiding any of this would have made my project look
-better and taught me nothing.
+full trade-off is in `results/anomaly_tradeoff.csv`.
+
+Then I went looking for something better, with one rule: only keep a
+change that measurably helps at the same false-alarm cost, without
+touching my stage-1 results. Other anomaly detectors (Isolation
+Forest, kNN distance, ECOD, PCA reconstruction, Gaussian mixtures,
+robust covariance), feature subsets dropping shortcut features such
+as Destination Port, and a binary benign-vs-known-attacks classifier
+all failed to beat my guard. What worked was my own classifier's
+uncertainty: even when it says BENIGN, the entropy of its class
+probabilities is higher on a new attack than on real normal traffic,
+because the flow fits no class cleanly. Measured honestly -
+calibration benign flows excluded from training, thresholds set on
+held-out benign traffic only - entropy alone at a ~1% budget flagged
+**10.9%** of held-out Bot and **3.1%** of held-out PortScan, against
+2.1% and 1.5% for the anomaly guard system. Running both scores
+together catches **12.9%** of Bot and **3.7%** of PortScan at roughly
+2% false alarms. My system now raises a suspicious alert from either
+score, and I report both operating points instead of hiding the cost.
+Details: `docs/UNSEEN_ATTACKS.md`, `results/unseen_improvement.json`,
+reproduced by `python src/unseen_improvement.py`.
+
+The honest lesson stands: per-flow features alone are not enough for
+truly new attacks - even now, most held-out Bot traffic passes.
+Behaviour over time (many flows from one host, regular beacon
+intervals) is where I would look next. Hiding any of this would have
+made my project look better and taught me nothing.
 
 **Lightweight model.** With all 70 features my macro F1
 was 0.9092. With only 15 features it was
@@ -136,8 +158,11 @@ during the learning window could poison the baseline - excluding
 stage-1 attacks stops known attacks doing that, not new ones.
 
 On Windows it asks for administrator rights once (packet capture
-needs them) and uses a raw socket on my own interface - no extra
-driver install. I only ever capture my own machine's traffic, and
+needs them) and uses raw sockets on my own interface - no extra
+driver install. It watches IPv6 as well as IPv4: I parse the IPv6
+header and its extension headers and judge IPv6 flows with the same
+70 features and both guards, because many networks now run IPv6 and
+an IPv4-only IDS would be blind to that traffic. I only ever capture my own machine's traffic, and
 only metadata: headers, sizes, timings. Encrypted content is never
 visible, which is exactly how a real IDS sees the network too.
 
@@ -181,6 +206,8 @@ src/download_data.py    dataset download with checksum verification
 src/train.py            training and fair comparison of four models
 src/experiments.py      lightweight, unseen-attack and SHAP experiments
 src/anomaly.py          my benign-only anomaly guard (stage 2)
+src/open_set.py         classifier-entropy score for unseen attacks
+src/unseen_improvement.py  my unseen-attack improvement experiment
 src/predict.py          two-stage classify + explain alerts
 models/                 my trained models
 results/                tables, plots and measured results

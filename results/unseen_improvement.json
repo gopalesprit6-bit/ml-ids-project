@@ -1,0 +1,52 @@
+{
+  "protocol": "Calibration benign flows excluded from classifier training; thresholds set on held-out benign only; held-out family never used for tuning.",
+  "detectors_tried_not_kept": [
+    "Isolation Forest",
+    "kNN distance",
+    "ECOD",
+    "PCA reconstruction",
+    "Gaussian mixture",
+    "robust covariance (EllipticEnvelope)",
+    "feature subsets dropping Destination Port / shortcut features",
+    "binary benign-vs-known-attacks classifier",
+    "1 - P(BENIGN) score"
+  ],
+  "kept": "Classifier probability entropy as an open-set suspicious score alongside the anomaly guard. Entropy alone at a ~1% budget beat the old two-stage system on both held-out families; splitting the budget half-and-half was worse, because the entropy threshold then cuts too deep. Running both at full budget catches a little more at roughly double the false alarms.",
+  "recommended_entropy_threshold": 0.005578608019277453,
+  "held_out_results": [
+    {
+      "held_out_family": "Bot",
+      "test_flows": 487,
+      "stage1_flagged_rate": 0.0,
+      "current_two_stage_rate": 0.02053388090349076,
+      "current_benign_false_alarm": 0.009952,
+      "entropy_only_rate": 0.10882956878850103,
+      "entropy_only_benign_false_alarm": 0.011888,
+      "entropy_threshold": 0.004712884314358234,
+      "one_minus_p_benign_rate": 0.028747433264887063,
+      "fusion_entropy_anomaly_rate": 0.01642710472279261,
+      "fusion_benign_false_alarm": 0.010832,
+      "fusion_entropy_threshold": 0.012107158079743385,
+      "fusion_anomaly_threshold": 0.3840657360972882,
+      "entropy_or_anomaly_full_budget_rate": 0.1293634496919918,
+      "entropy_or_anomaly_benign_false_alarm": 0.020656
+    },
+    {
+      "held_out_family": "PortScan",
+      "test_flows": 20000,
+      "stage1_flagged_rate": 0.00495,
+      "current_two_stage_rate": 0.01455,
+      "current_benign_false_alarm": 0.009984,
+      "entropy_only_rate": 0.0314,
+      "entropy_only_benign_false_alarm": 0.010976,
+      "entropy_threshold": 0.0064443317241966724,
+      "one_minus_p_benign_rate": 0.03185,
+      "fusion_entropy_anomaly_rate": 0.0213,
+      "fusion_benign_false_alarm": 0.010672,
+      "fusion_entropy_threshold": 0.01857164315879345,
+      "fusion_anomaly_threshold": 0.3840657360972882,
+      "entropy_or_anomaly_full_budget_rate": 0.03685,
+      "entropy_or_anomaly_benign_false_alarm": 0.019712
+    }
+  ]
+}

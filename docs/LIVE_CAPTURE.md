@@ -67,11 +67,21 @@ recompute them from packet headers myself (`src/flow_features.py`):
   numbers come from the dataset; live mode can raise false alarms on
   unusual-but-harmless traffic, which is why every alert shows its
   reasons and the anomaly score.
-- My unseen-attack result still stands: a completely new attack
-  family mostly passes both guards (Bot 2.1%, PortScan 1.5% caught
-  with the anomaly guard at a 1% false-alarm budget). Live mode does
-  not change that; it makes the system always-on, not all-knowing.
-- IPv4 only for now. IPv6 flows are not judged yet.
+- My unseen-attack result still stands in spirit: a completely new
+  attack family mostly passes both guards, though my classifier's
+  probability entropy now catches more of it (see
+  `docs/UNSEEN_ATTACKS.md`). Live mode makes the system always-on,
+  not all-knowing.
+- IPv6 is supported: I parse the IPv6 header, walk extension
+  headers (Hop-by-Hop, Routing, Fragment, AH, Destination
+  Options), and judge IPv6 TCP/UDP/ICMPv6 flows with the same 70
+  features and both guards. On Linux one AF_PACKET socket sees
+  both families. On Windows I open a second raw socket bound to
+  my own IPv6 address; Windows raw IPv6 capture can miss some
+  traffic a driver like Npcap would see, and if the machine or
+  network has no IPv6 I keep guarding IPv4 and record why. ESP
+  (encrypted IPv6 payload) stays invisible, like all encrypted
+  content.
 
 ## The older CSV path
 

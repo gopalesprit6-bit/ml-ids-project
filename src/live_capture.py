@@ -20,7 +20,7 @@ import threading
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from flow_features import FEATURES, FlowTable, parse_ipv4  # noqa: E402
+from flow_features import FEATURES, FlowTable, parse_packet  # noqa: E402
 from learning_mode import BaselineLearner, reset_baseline  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -82,6 +82,13 @@ class LivePredictor:
         pred = int(self.model.predict(X)[0])
         label = self.classes[pred]
         stage1 = label != "BENIGN"
+        # Open-set score: probability entropy. It works from the
+        # first second, even while stage 2 is still learning this
+        # machine's normal traffic.
+        from open_set import ENTROPY_THRESHOLD, probability_entropy
+        entropy = float(probability_entropy(
+            self.model.predict_proba(X))[0])
+        entropy_flag = (not stage1) and entropy > ENTROPY_THRESHOLD
         score = 0.0
         suspicious = False
         reasons = ""
@@ -91,11 +98,22 @@ class LivePredictor:
             # Stage-1 attack alerts fire normally; stage-2 suspicious
             # stays muted, and benign flows become learning examples.
             # Attack flows are never collected (poisoning guard).
-            just_learned = self.learner.observe(X[0], label)
+            # Flows my uncertainty score flags are not collected as
+            # normal either - a possible unseen attack must not
+            # teach the guard that it is normal.
+            just_learned = self.learner.observe(
+                X[0], "SUSPICIOUS" if entropy_flag else label)
             if just_learned:
                 self.guard = self.learner.guard
             if stage1:
                 reasons = self._shap_reasons(X, pred)
+            elif entropy_flag:
+                suspicious = True
+                reasons = (f"classifier uncertainty (entropy) = "
+                           f"{entropy:.4f} above my "
+                           f"{ENTROPY_THRESHOLD} threshold - this flow "
+                           f"fits no known class cleanly, possible "
+                           f"unseen attack")
             elif just_learned:
                 reasons = ("Learning finished - my second guard now "
                            "knows this machine's normal traffic. "
@@ -104,21 +122,33 @@ class LivePredictor:
                 reasons = (f"Stage 2 is learning: "
                            f"{self.learner.collected}/"
                            f"{self.learner.target} normal flows. "
-                           f"Suspicious alerts start when it finishes.")
+                           f"Anomaly alerts start when it finishes; "
+                           f"uncertainty alerts already work.")
         else:
             if self.guard is not None:
                 score = float(self.guard.scores(X)[0])
                 suspicious = (not stage1) and score > self.guard.threshold
+            suspicious = suspicious or entropy_flag
             if stage1:
                 reasons = self._shap_reasons(X, pred)
             elif suspicious:
-                reasons = self.guard.reasons(X[0])
+                parts = []
+                if entropy_flag:
+                    parts.append(
+                        f"classifier uncertainty (entropy) = "
+                        f"{entropy:.4f} above my {ENTROPY_THRESHOLD} "
+                        f"threshold - this flow fits no known class "
+                        f"cleanly, possible unseen attack")
+                if self.guard is not None and score > self.guard.threshold:
+                    parts.append(self.guard.reasons(X[0]))
+                reasons = "; ".join(parts)
         return {
             "prediction": label if stage1 else (
                 "SUSPICIOUS" if suspicious else "BENIGN"),
             "alert": bool(stage1 or suspicious),
             "stage": 1 if stage1 else (2 if suspicious else 0),
             "anomaly_score": round(score, 4),
+            "entropy_score": round(entropy, 4),
             "reasons": reasons,
             "learning": self.learning,
             "learning_progress": (self.learner.collected,
@@ -215,6 +245,36 @@ def own_ip_addresses():
     return [ip for ip in ordered if not ip.startswith("127.")]
 
 
+def own_ipv6_addresses():
+    """My machine's own IPv6 addresses, global ones first.
+
+    Many networks (and my campus may be one) run IPv6 alongside
+    IPv4. An IDS that only watches IPv4 would miss every IPv6
+    flow, so I look for my IPv6 addresses too. Link-local
+    (fe80::) addresses come last because they need a scope id
+    to bind and carry only local traffic.
+    """
+    ordered = []
+    try:
+        probe = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
+        probe.connect(("2001:4860:4860::8888", 80))
+        ordered.append(probe.getsockname()[0])
+        probe.close()
+    except OSError:
+        pass
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None,
+                                       socket.AF_INET6):
+            ip = info[4][0].split("%")[0]
+            if ip not in ordered and ip != "::1":
+                ordered.append(ip)
+    except OSError:
+        pass
+    ordered = [ip for ip in ordered if ip != "::1"]
+    ordered.sort(key=lambda ip: ip.lower().startswith("fe80"))
+    return ordered
+
+
 class CaptureEngine:
     """Connect = start capturing my own interface. Disconnect = stop.
 
@@ -232,51 +292,95 @@ class CaptureEngine:
         self._stop = threading.Event()
         self._threads = []
         self.stats = {"packets": 0, "flows": 0, "alerts": 0,
-                      "suspicious": 0, "bytes": 0}
+                      "suspicious": 0, "bytes": 0,
+                      "ipv4_packets": 0, "ipv6_packets": 0}
         self.error = None
+        self.ipv6_error = None
+        self._sockets = []
 
     # -- socket setup -------------------------------------------------
-    def _open_socket(self):
-        if sys.platform.startswith("win"):
-            ip = self.interface_ip or (own_ip_addresses() or [None])[0]
-            if not ip:
-                raise RuntimeError(
-                    "I could not find my own network interface address.")
-            sock = socket.socket(socket.AF_INET, socket.SOCK_RAW,
-                                 socket.IPPROTO_IP)
-            sock.bind((ip, 0))
-            sock.setsockopt(socket.IPPROTO_IP, socket.IP_HDRINCL, 1)
-            # SIO_RCVALL: give me every packet on my own interface.
-            sock.ioctl(socket.SIO_RCVALL, socket.RCVALL_ON)
-            return sock
-        # Linux: AF_PACKET sees Ethernet frames; I strip the header.
-        sock = socket.socket(socket.AF_PACKET, socket.SOCK_RAW,
-                             socket.ntohs(0x0003))
-        return sock
+    def _open_sockets(self):
+        """One socket per address family I can get on my own machine.
+
+        IPv4 must work. IPv6 is best-effort: if this machine or
+        network has no IPv6, I keep guarding IPv4 and record why
+        IPv6 is off instead of failing the whole Connect.
+        """
+        if not sys.platform.startswith("win"):
+            # Linux: one AF_PACKET socket sees both families.
+            sock = socket.socket(socket.AF_PACKET, socket.SOCK_RAW,
+                                 socket.ntohs(0x0003))
+            return [sock]
+        ip = self.interface_ip or (own_ip_addresses() or [None])[0]
+        if not ip:
+            raise RuntimeError(
+                "I could not find my own network interface address.")
+        sock = socket.socket(socket.AF_INET, socket.SOCK_RAW,
+                             socket.IPPROTO_IP)
+        sock.bind((ip, 0))
+        sock.setsockopt(socket.IPPROTO_IP, socket.IP_HDRINCL, 1)
+        # SIO_RCVALL: give me every packet on my own interface.
+        sock.ioctl(socket.SIO_RCVALL, socket.RCVALL_ON)
+        sockets = [sock]
+        # IPv6: a second raw socket bound to my own IPv6 address.
+        # Windows raw IPv6 capture is more limited than IPv4
+        # SIO_RCVALL - it can miss some traffic a driver like
+        # Npcap would see - but it needs no extra install, and
+        # what it does see is judged by the same two guards.
+        for ip6 in own_ipv6_addresses():
+            try:
+                sock6 = socket.socket(socket.AF_INET6, socket.SOCK_RAW,
+                                      socket.IPPROTO_IPV6)
+                sock6.bind((ip6, 0))
+                try:
+                    # Ask Windows to include the IPv6 header, so my
+                    # parser sees the same bytes as on Linux.
+                    sock6.setsockopt(socket.IPPROTO_IPV6,
+                                     socket.IPV6_HDRINCL, 1)
+                except (OSError, AttributeError):
+                    pass
+                try:
+                    sock6.ioctl(socket.SIO_RCVALL, socket.RCVALL_ON)
+                except (OSError, AttributeError):
+                    pass
+                sockets.append(sock6)
+                break
+            except OSError as exc:
+                self.ipv6_error = str(exc)
+        else:
+            if not own_ipv6_addresses():
+                self.ipv6_error = "no IPv6 address on this machine"
+        return sockets
 
     # -- main loops ---------------------------------------------------
     def start(self):
         self.predictor = LivePredictor()
         self.logger = FlowLogger()
-        self._sock = self._open_socket()
-        self._sock.settimeout(0.5)
+        self._sockets = self._open_sockets()
         self._stop.clear()
-        for target in (self._capture_loop, self._judge_loop):
-            thread = threading.Thread(target=target, daemon=True)
+        for sock in self._sockets:
+            sock.settimeout(0.5)
+            thread = threading.Thread(
+                target=self._capture_loop, args=(sock,), daemon=True)
             thread.start()
             self._threads.append(thread)
+        thread = threading.Thread(target=self._judge_loop, daemon=True)
+        thread.start()
+        self._threads.append(thread)
 
     def stop(self):
         self._stop.set()
-        try:
-            if sys.platform.startswith("win"):
-                self._sock.ioctl(socket.SIO_RCVALL, socket.RCVALL_OFF)
-        except Exception:
-            pass
-        try:
-            self._sock.close()
-        except Exception:
-            pass
+        for sock in self._sockets:
+            try:
+                if sys.platform.startswith("win"):
+                    sock.ioctl(socket.SIO_RCVALL, socket.RCVALL_OFF)
+            except Exception:
+                pass
+            try:
+                sock.close()
+            except Exception:
+                pass
+        self._sockets = []
         for flow in self.table.drain_all():
             self._judge(flow)
         if self.predictor is not None:
@@ -294,10 +398,10 @@ class CaptureEngine:
             return ""
         return self.predictor.learning_status()
 
-    def _capture_loop(self):
+    def _capture_loop(self, sock):
         while not self._stop.is_set():
             try:
-                raw = self._sock.recv(65535)
+                raw = sock.recv(65535)
             except socket.timeout:
                 continue
             except OSError as exc:
@@ -308,14 +412,18 @@ class CaptureEngine:
                 if len(raw) < 14:
                     continue
                 eth_type = (raw[12] << 8) | raw[13]
-                if eth_type != 0x0800:      # IPv4 only
+                if eth_type not in (0x0800, 0x86DD):  # IPv4 or IPv6
                     continue
                 raw = raw[14:]
-            pkt = parse_ipv4(raw)
+            pkt = parse_packet(raw)
             if pkt is None:
                 continue
             self.stats["packets"] += 1
             self.stats["bytes"] += pkt.length
+            if pkt.ip_version == 6:
+                self.stats["ipv6_packets"] += 1
+            else:
+                self.stats["ipv4_packets"] += 1
             self.table.add(pkt)
             if self.on_packet:
                 self.on_packet(pkt)

@@ -54,3 +54,21 @@ Padhai aur exam par dhyaan do bhai - project ka kaam khatm hai.
 - Imaandaar seema: seekhna pehle chaukidaar par bharosa karta hai. Seekhne
   ke dauraan koi bilkul naya attack normal samajh kar seekh liya jaye to
   baseline bigad sakta hai - isiliye Relearn button hai.
+
+## Unseen attack sudhaar aur IPv6 (naya)
+- Unseen attack matlab naya attack jo training me kabhi nahi dekha:
+  zero-day, nayi malware C2 (Bot jaisi), naye scan pattern, polymorphic
+  malware, aur AI se bane naye variant. Poori vyakhya
+  `docs/UNSEEN_ATTACKS.md` me hai.
+- Bahut kuch aazmaya: doosre anomaly detector, shortcut feature hatana,
+  binary classifier - kuch purane guard se behtar nahi nikla. Jo kaam
+  kiya wo hai classifier ki apni **uncertainty (entropy)**: naya attack
+  kisi class me saaf nahi baithta, to uski probability phail jati hai.
+  Naap kar: entropy akela Bot **10.9%** aur PortScan **3.1%** pakadta
+  hai lagbhag 1% jhoothe alarm par (purana system 2.1% / 1.5%). Dono
+  score milkar Bot **12.9%**, PortScan **3.7%**, jhootha alarm lagbhag
+  2%. Sach ye bhi hai ki ab bhi zyadaatar naya Bot choot jata hai.
+- **IPv6 bhi chal gaya**: live app ab IPv4 ke saath IPv6 packet bhi
+  pakadta hai, flow banata hai aur dono chaukidaar se judge karwata
+  hai. Windows par dusra raw socket khulta hai; network me IPv6 na ho
+  to IPv4 chalta rehta hai.

@@ -53,8 +53,15 @@ def classify(frame):
     else:
         scores = np.zeros(len(X))
         stage2 = np.zeros(len(X), dtype=bool)
+    # Open-set score: my classifier's probability entropy. A new
+    # attack often fits no class cleanly, so the spread is wider
+    # than on real normal traffic (see src/open_set.py).
+    from open_set import ENTROPY_THRESHOLD, probability_entropy
+    entropy = probability_entropy(model.predict_proba(X))
+    out["entropy_score"] = np.round(entropy, 4)
+    entropy_flag = entropy > ENTROPY_THRESHOLD
     out["anomaly_score"] = np.round(scores, 4)
-    out["suspicious"] = (~stage1) & stage2
+    out["suspicious"] = (~stage1) & (stage2 | entropy_flag)
     out["alert"] = stage1 | out["suspicious"]
     out["stage"] = np.where(
         stage1, "1 - known attack (classifier)",
@@ -81,12 +88,21 @@ def classify(frame):
             out.loc[row, "reasons"] = "; ".join(
                 f"{features[i]} = {X.iloc[row, i]:.4g} (push {contrib[i]:+.3f})"
                 for i in best)
-    # Stage 2 reasons: features furthest from my normal traffic.
-    if guard is not None:
-        values = X.to_numpy()
-        for row in range(len(X)):
-            if out.loc[row, "suspicious"]:
-                out.loc[row, "reasons"] = guard.reasons(values[row])
+    # Stage 2 reasons: features furthest from my normal traffic,
+    # plus the entropy signal when that is what fired.
+    values = X.to_numpy()
+    for row in range(len(X)):
+        if not out.loc[row, "suspicious"]:
+            continue
+        parts = []
+        if entropy_flag[row]:
+            parts.append(
+                f"classifier uncertainty (entropy) = {entropy[row]:.4f} "
+                f"above my {ENTROPY_THRESHOLD} threshold - this flow "
+                f"fits no known class cleanly")
+        if guard is not None and stage2[row]:
+            parts.append(guard.reasons(values[row]))
+        out.loc[row, "reasons"] = "; ".join(parts)
     return out
 
 

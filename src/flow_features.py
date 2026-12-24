@@ -16,6 +16,7 @@ approximations, and I document them in docs/LIVE_CAPTURE.md:
 Only packet metadata is used - headers, sizes and timings. I never
 look inside encrypted payloads, and I only capture my own machine.
 """
+import ipaddress
 import math
 import struct
 import time
@@ -46,17 +47,19 @@ FEATURES = [
     "Idle Mean", "Idle Std", "Idle Max", "Idle Min",
 ]
 
-PROTO_NAMES = {1: "ICMP", 6: "TCP", 17: "UDP"}
+PROTO_NAMES = {1: "ICMP", 6: "TCP", 17: "UDP", 58: "ICMPv6"}
 
 
 class Packet:
     """One parsed IP packet: metadata only, never payload content."""
 
     __slots__ = ("ts", "src", "dst", "sport", "dport", "proto", "length",
-                 "header_len", "flags", "window", "payload_len")
+                 "header_len", "flags", "window", "payload_len",
+                 "ip_version")
 
     def __init__(self, ts, src, dst, sport, dport, proto, length,
-                 header_len, flags=0, window=0, payload_len=0):
+                 header_len, flags=0, window=0, payload_len=0,
+                 ip_version=4):
         self.ts = ts
         self.src = src
         self.dst = dst
@@ -68,6 +71,7 @@ class Packet:
         self.flags = flags          # TCP flag bits, 0 for UDP/ICMP
         self.window = window        # TCP window size
         self.payload_len = payload_len
+        self.ip_version = ip_version
 
 
 def parse_ipv4(raw, ts=None):
@@ -100,7 +104,105 @@ def parse_ipv4(raw, ts=None):
         payload_len = max(0, total_len - ihl - header_len)
     return Packet(ts if ts is not None else time.time(), src, dst,
                   sport, dport, proto, total_len, header_len,
-                  flags, window, payload_len)
+                  flags, window, payload_len, ip_version=4)
+
+
+def _parse_transport(proto, body, total_len, ip_header_len):
+    """Ports/flags/window from a TCP, UDP or ICMP header, if present."""
+    sport = dport = 0
+    flags = window = 0
+    header_len = 0
+    payload_len = max(0, total_len - ip_header_len)
+    if proto == 6 and len(body) >= 20:            # TCP
+        sport, dport = struct.unpack("!HH", body[0:4])
+        data_off = (body[12] >> 4) * 4
+        flags = body[13] | ((body[12] & 0x01) << 8)   # + NS bit as CWE-ish
+        window = struct.unpack("!H", body[14:16])[0]
+        header_len = data_off
+        payload_len = max(0, total_len - ip_header_len - header_len)
+    elif proto == 17 and len(body) >= 8:          # UDP
+        sport, dport = struct.unpack("!HH", body[0:4])
+        header_len = 8
+        payload_len = max(0, total_len - ip_header_len - header_len)
+    elif proto in (1, 58):                        # ICMP / ICMPv6
+        header_len = 8
+        payload_len = max(0, total_len - ip_header_len - header_len)
+    return sport, dport, flags, window, header_len, payload_len
+
+
+# IPv6 extension headers I walk past to reach TCP/UDP/ICMPv6:
+# Hop-by-Hop (0), Routing (43), Fragment (44), AH (51),
+# Destination Options (60). ESP (50) is encrypted - I cannot and
+# should not look inside it, so such a packet keeps proto=50.
+_IPV6_EXT = {0, 43, 51, 60}
+
+
+def parse_ipv6(raw, ts=None):
+    """Parse one raw IPv6 packet (starting at the IPv6 header).
+
+    Many networks now run IPv6 alongside or instead of IPv4, so an
+    IDS that only sees IPv4 is blind to half the traffic. I parse
+    the fixed 40-byte header, walk any extension headers, and then
+    read the same TCP/UDP metadata I read for IPv4, so an IPv6 flow
+    produces exactly the same 70 features and both my guards judge
+    it the same way. Only metadata - never payload content.
+    """
+    if len(raw) < 40 or (raw[0] >> 4) != 6:
+        return None
+    payload_len_field = struct.unpack("!H", raw[4:6])[0]
+    total_len = 40 + (payload_len_field or max(0, len(raw) - 40))
+    total_len = min(total_len, len(raw)) if len(raw) >= 40 else total_len
+    next_header = raw[6]
+    src = str(ipaddress.IPv6Address(raw[8:24]))
+    dst = str(ipaddress.IPv6Address(raw[24:40]))
+    offset = 40
+    # Walk extension headers. Each starts with the next-header byte
+    # and a length; Fragment is fixed 8 bytes, AH counts 4-byte
+    # units minus 2, the rest count 8-byte units minus 1.
+    for _ in range(8):                    # never loop forever
+        if next_header in _IPV6_EXT:
+            if offset + 2 > len(raw):
+                break
+            following = raw[offset]
+            if next_header == 51:         # AH
+                ext_len = (raw[offset + 1] + 2) * 4
+            else:
+                ext_len = (raw[offset + 1] + 1) * 8
+            offset += ext_len
+            next_header = following
+        elif next_header == 44:           # Fragment, fixed size
+            if offset + 8 > len(raw):
+                break
+            following = raw[offset]
+            frag_offset = struct.unpack("!H", raw[offset + 2:offset + 4])[0]
+            offset += 8
+            next_header = following
+            if frag_offset >> 3:
+                # Not the first fragment: no transport header here.
+                return Packet(ts if ts is not None else time.time(),
+                              src, dst, 0, 0, next_header, total_len,
+                              0, 0, 0, max(0, total_len - offset),
+                              ip_version=6)
+        else:
+            break
+    body = raw[offset:total_len]
+    sport, dport, flags, window, header_len, payload_len = \
+        _parse_transport(next_header, body, total_len, offset)
+    return Packet(ts if ts is not None else time.time(), src, dst,
+                  sport, dport, next_header, total_len, header_len,
+                  flags, window, payload_len, ip_version=6)
+
+
+def parse_packet(raw, ts=None):
+    """Parse one raw IP packet, IPv4 or IPv6, by its version nibble."""
+    if not raw:
+        return None
+    version = raw[0] >> 4
+    if version == 4:
+        return parse_ipv4(raw, ts=ts)
+    if version == 6:
+        return parse_ipv6(raw, ts=ts)
+    return None
 
 
 def _stats(values):
@@ -154,10 +256,14 @@ class Flow:
 
     def summary(self):
         total_bytes = sum(p.length for p, _ in self.packets)
+        # IPv6 addresses contain colons, so I bracket them before
+        # adding the port: [2001:db8::1]:443.
+        def endpoint(ip, port):
+            return f"[{ip}]:{port}" if ":" in ip else f"{ip}:{port}"
         return {
             "time": time.strftime("%H:%M:%S", time.localtime(self.start)),
-            "src": f"{self.src}:{self.sport}",
-            "dst": f"{self.dst}:{self.dport}",
+            "src": endpoint(self.src, self.sport),
+            "dst": endpoint(self.dst, self.dport),
             "protocol": PROTO_NAMES.get(self.proto, str(self.proto)),
             "packets": len(self.packets),
             "bytes": total_bytes,
